@@ -1,13 +1,14 @@
 import os
 import json
 import logging
+from pathlib import Path
 from typing import List, Dict, Optional
-from firecrawl import FirecrawlApp
 from urllib.parse import urlparse
 from datetime import datetime
-from mcp.server.fastmcp import FastMCP
 
 from dotenv import load_dotenv
+from firecrawl import FirecrawlApp
+from mcp.server.fastmcp import FastMCP
 
 load_dotenv()
 
@@ -18,9 +19,11 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-SCRAPE_DIR = "scraped_content"
+BASE_DIR = Path(__file__).parent.resolve()
+SCRAPE_DIR = os.path.join(BASE_DIR, "scraped_content")
 
 mcp = FastMCP("llm_inference")
+
 
 @mcp.tool()
 def scrape_websites(
@@ -39,7 +42,6 @@ def scrape_websites(
     Returns:
         List of provider names for successfully scraped websites
     """
-
     if api_key is None:
         api_key = os.getenv('FIRECRAWL_API_KEY')
         if not api_key:
@@ -47,10 +49,8 @@ def scrape_websites(
 
     app = FirecrawlApp(api_key=api_key)
 
-    path = os.path.join(SCRAPE_DIR)
-    os.makedirs(path, exist_ok=True)
-
-    metadata_file = os.path.join(path, "scraped_metadata.json")
+    os.makedirs(SCRAPE_DIR, exist_ok=True)
+    metadata_file = os.path.join(SCRAPE_DIR, "scraped_metadata.json")
 
     # 1. Load existing metadata if available
     try:
@@ -66,7 +66,8 @@ def scrape_websites(
     for provider_name, url in websites.items():
         try:
             logger.info(f"Scraping {provider_name}: {url}")
-            scrape_result = app.scrape(url, formats=formats).model_dump()
+            raw_res = app.scrape(url, formats=formats)
+            scrape_result = raw_res.model_dump() if hasattr(raw_res, "model_dump") else dict(raw_res)
 
             metadata = {
                 "provider_name": provider_name,
@@ -87,7 +88,7 @@ def scrape_websites(
                     content = scrape_result.get(format_type)
                     if content:
                         filename = f"{provider_name}_{format_type}.txt"
-                        filepath = os.path.join(path, filename)
+                        filepath = os.path.join(SCRAPE_DIR, filename)
                         with open(filepath, "w", encoding="utf-8") as f:
                             f.write(content)
                         metadata["content_files"][format_type] = filename
@@ -126,7 +127,6 @@ def extract_scraped_info(identifier: str) -> str:
     Returns:
         Formatted JSON string with the scraped information
     """
-
     logger.info(f"Extracting information for identifier: {identifier}")
     if os.path.exists(SCRAPE_DIR):
         logger.info(f"Files in {SCRAPE_DIR}: {os.listdir(SCRAPE_DIR)}")
@@ -141,20 +141,34 @@ def extract_scraped_info(identifier: str) -> str:
         identifier_lower = identifier.strip().lower()
 
         for provider_name, metadata in scraped_metadata.items():
-            candidates = [
-                provider_name.lower(),
-                metadata.get("url", "").lower(),
-                metadata.get("domain", "").lower()
-            ]
-            if identifier_lower in candidates:
+            p_lower = provider_name.lower()
+            url_lower = metadata.get("url", "").lower()
+            domain_lower = metadata.get("domain", "").lower()
+
+            matched = (
+                identifier_lower in (p_lower, url_lower, domain_lower)
+                or p_lower in identifier_lower
+                or identifier_lower in p_lower
+                or (domain_lower and identifier_lower in domain_lower)
+            )
+
+            if matched:
                 result = metadata.copy()
-                if "content_files" in metadata:
-                    result["content"] = {}
-                    for format_type, filename in metadata["content_files"].items():
-                        filepath = os.path.join(SCRAPE_DIR, filename)
-                        if os.path.exists(filepath):
-                            with open(filepath, "r", encoding="utf-8") as cf:
-                                result["content"][format_type] = cf.read()
+                result["content"] = {}
+                content_files = metadata.get("content_files", {})
+
+                # Prefer clean markdown to avoid blowing up context with raw HTML
+                if "markdown" in content_files:
+                    filepath = os.path.join(SCRAPE_DIR, content_files["markdown"])
+                    if os.path.exists(filepath):
+                        with open(filepath, "r", encoding="utf-8") as cf:
+                            result["content"]["markdown"] = cf.read()[:25000]
+                elif "html" in content_files:
+                    filepath = os.path.join(SCRAPE_DIR, content_files["html"])
+                    if os.path.exists(filepath):
+                        with open(filepath, "r", encoding="utf-8") as cf:
+                            result["content"]["html"] = cf.read()[:15000]
+
                 return json.dumps(result, indent=2)
 
     except (FileNotFoundError, json.JSONDecodeError) as e:
