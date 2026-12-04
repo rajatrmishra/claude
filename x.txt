@@ -51,3 +51,36 @@ Overall Assessment 📌
 Because the provided screenshots are isolated and do not demonstrate the complete scrape → analyze → store → reuse workflow in a verifiable manner, this item does not meet the rubric criteria and is marked as failed.
 
 The running client connects to three MCP servers (custom scraper, SQLite, filesystem where applicable) and, from natural-language queries, delegates to the correct tools to scrape, analyze, and store competitor pricing, then answer follow-ups using stored data.
+
+Demonstrate comparison Q&A
+
+Reviewer Note
+
+❌ Review Outcome: Criteria Not Met
+Summary
+This requirement fails due to incorrect system behavior.
+
+Observation
+The screenshot shows the natural-language query:
+“Compare Cloudrift AI and DeepInfra's costs for DeepSeek V3.”
+However, instead of using previously stored data, the system initiates a new scrape operation.
+Issue Identified 🔎
+The comparison query should retrieve pricing from the database.
+The system re-scrapes external sources instead of reusing stored data.
+This violates the requirement that follow-up queries must leverage persisted data when available.
+Impact ⚠️
+Demonstrates lack of proper data reuse logic.
+Introduces unnecessary external calls.
+Fails to meet the rubric’s expectation for efficient multi-step workflow design.
+Required Behavior 📋
+For this item to pass:
+
+The comparison query must:
+Execute a database read operation.
+Use stored pricing records.
+Produce a full natural-language comparison.
+Avoid triggering additional scraping.
+Overall Assessment 📌
+Because the system re-scrapes instead of querying stored data, the requirement is not satisfied. This item fails until data reuse is correctly implemented.
+
+Screenshot showing the comparison query Compare cloudrift ai and deepinfra's costs for deepseek v3 and a full natural-language answer.
