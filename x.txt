@@ -1,0 +1,53 @@
+Orchestrate an Agentic Workflow
+
+Orchestrate a functional multi-agent MCP workflow
+
+Reviewer Note
+
+❌ Review Outcome: Criteria Not Met
+Summary
+This requirement fails because the submitted screenshots do not demonstrate the full end-to-end workflow in a single verifiable execution context.
+
+Observation
+Three separate screenshots were provided:
+
+One showing scraping.
+One showing “show data”.
+One showing comparison.
+However, the rubric requires clear evidence that the system:
+
+Connects to three MCP servers (custom scraper, SQLite, filesystem).
+Delegates scraping correctly.
+Analyzes and extracts structured pricing data.
+Stores pricing records in SQLite.
+Answers follow-up queries using stored data (without re-scraping).
+The submitted screenshots do not demonstrate this full sequence cohesively.
+
+Issue Identified 🔎
+The scraping screenshot does not show storage confirmation.
+The “show data” screenshot does not confirm that data came from the prior scrape.
+The comparison screenshot does not show read_query being called.
+There is no single execution log tying scrape → analyze → store → reuse together.
+The orchestration across all three MCP servers is not visibly validated in one consistent flow.
+The rubric expects observable proof of the full lifecycle, not isolated steps.
+
+Impact ⚠️
+Multi-server orchestration cannot be verified.
+Data persistence cannot be confidently validated.
+Stored-data reuse cannot be confirmed.
+The end-to-end architecture requirement is not satisfied.
+Required Evidence 📋
+To pass, provide a screenshot (or sequence clearly from the same run) that shows:
+
+Active connection to all three MCP servers.
+A natural-language scrape query.
+Successful structured data extraction.
+Confirmation of stored pricing records (non-zero).
+A follow-up comparison query.
+Logs showing read_query being executed (not re-scraping).
+All steps must be clearly connected and traceable.
+
+Overall Assessment 📌
+Because the provided screenshots are isolated and do not demonstrate the complete scrape → analyze → store → reuse workflow in a verifiable manner, this item does not meet the rubric criteria and is marked as failed.
+
+The running client connects to three MCP servers (custom scraper, SQLite, filesystem where applicable) and, from natural-language queries, delegates to the correct tools to scrape, analyze, and store competitor pricing, then answer follow-ups using stored data.
